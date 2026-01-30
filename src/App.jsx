@@ -1,20 +1,18 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
-  Sun, Calendar, TrendingUp, BarChart3, ArrowRight, Droplets, Zap, 
+  Sun, Calendar, TrendingUp, BarChart3, Droplets, Zap, 
   Clock, Globe, Info, RefreshCw, CheckCircle2, XCircle, History, 
-  Target, Shield, Coins, Banknote, Landmark, Activity, Wallet,
-  ArrowUpRight, ArrowDownRight, TrendingDown
+  Target, Coins, Landmark, Activity, Wallet, FileDown, Database
 } from 'lucide-react';
 
-// --- FIREBASE IMPORTS ---
 import { initializeApp } from 'firebase/app';
 import { 
-  getFirestore, collection, doc, setDoc, getDocs, 
-  query, where, orderBy, limit, serverTimestamp 
+  getFirestore, collection, getDocs, 
+  query, orderBy, limit 
 } from 'firebase/firestore';
 import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 
-// --- YOUR FIREBASE CONFIGURATION ---
+// --- CONFIGURATION ---
 const firebaseConfig = {
   apiKey: "AIzaSyAwW0wJKrtd5SmzrKKGLvpeX6rCdf9SoIM",
   authDomain: "orangejuicebreak-23773.firebaseapp.com",
@@ -24,15 +22,11 @@ const firebaseConfig = {
   appId: "1:519322173974:web:2dbcd4534f4add67c66b37"
 };
 
-// Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-
-// Use a static ID for the production app bucket
 const appId = 'production-v1';
 
-// --- ASSET BASKET (THE "TOP 10") ---
 const ASSETS = [
   { id: 'US10Y', name: 'US 10Y T-Note', type: 'Bond', icon: Landmark, color: 'text-blue-500' },
   { id: 'GC=F', name: 'Gold Futures', type: 'Futures', icon: Coins, color: 'text-yellow-500' },
@@ -46,7 +40,6 @@ const ASSETS = [
   { id: 'EURUSD', name: 'Euro/USD', type: 'Forex', icon: Globe, color: 'text-indigo-500' },
 ];
 
-// --- STRATEGY DEFINITIONS ---
 const STRATEGIES = {
   DECADE: {
     id: 'DECADE',
@@ -55,8 +48,8 @@ const STRATEGIES = {
     color: 'bg-indigo-500',
     textColor: 'text-indigo-600',
     technique: 'Macro-Regressions',
-    desc: 'Analyzes demographic shifts, debt cycles, and 10-year yield curves.',
-    inputs: ['Demographics', 'Debt/GDP', 'Tech S-Curves']
+    desc: 'Analyzes demographic shifts, secular trends, and all-time history.',
+    inputs: ['All-Time History', 'Linear Regression', 'Secular Trend']
   },
   YEAR: {
     id: 'YEAR',
@@ -64,9 +57,9 @@ const STRATEGIES = {
     icon: Calendar,
     color: 'bg-amber-500',
     textColor: 'text-amber-600',
-    technique: 'Discounted Cash Flow',
-    desc: 'Evaluates intrinsic value based on projected free cash flows.',
-    inputs: ['Interest Rates', 'Earnings Growth', 'Sector Rotation']
+    technique: '200-Day Moving Avg',
+    desc: 'Identifies the primary annual trend relative to the 200-day average.',
+    inputs: ['200 SMA', 'Mean Reversion', 'Trend Velocity']
   },
   WEEK: {
     id: 'WEEK',
@@ -74,9 +67,9 @@ const STRATEGIES = {
     icon: Sun,
     color: 'bg-orange-500',
     textColor: 'text-orange-600',
-    technique: 'Swing Momentum',
-    desc: 'Identifies assets breaking out of weekly consolidation patterns.',
-    inputs: ['Volume Profile', 'Moving Avgs', 'News Sentiment']
+    technique: 'RSI Momentum',
+    desc: 'Detects overbought/oversold conditions on the weekly timeframe.',
+    inputs: ['RSI (14)', 'Swing Highs', 'Volume Profile']
   },
   DAY: {
     id: 'DAY',
@@ -85,34 +78,9 @@ const STRATEGIES = {
     color: 'bg-lime-500',
     textColor: 'text-lime-600',
     technique: 'Intraday Volatility',
-    desc: 'Detects overbought/oversold conditions for mean reversion.',
-    inputs: ['RSI Divergence', 'Order Flow', 'VIX Level']
+    desc: 'Captures daily percentage moves and immediate market sentiment.',
+    inputs: ['Daily % Change', 'Order Flow', 'Volatility']
   }
-};
-
-// --- HELPER FUNCTIONS ---
-
-const generateRandomForecast = (dateStr) => {
-  // Simulates the "Quant Engine"
-  const forecast = {};
-  
-  Object.keys(STRATEGIES).forEach(key => {
-    const randomAsset = ASSETS[Math.floor(Math.random() * ASSETS.length)];
-    const isBullish = Math.random() > 0.4; // Slight bullish bias
-    const multiplier = key === 'DECADE' ? 10 : key === 'YEAR' ? 2 : key === 'WEEK' ? 0.5 : 0.1;
-    const value = (Math.random() * 10 * multiplier).toFixed(1);
-    
-    forecast[key] = {
-      assetId: randomAsset.id,
-      assetName: randomAsset.name,
-      prediction: `${isBullish ? '+' : '-'}${value}%`,
-      direction: isBullish ? 'UP' : 'DOWN',
-      confidence: Math.floor(Math.random() * 30) + 60 + '%', // 60-90% confidence
-      generatedAt: dateStr
-    };
-  });
-  
-  return forecast;
 };
 
 // --- COMPONENTS ---
@@ -133,14 +101,13 @@ const Header = () => (
           </p>
         </div>
       </div>
-      
       <div className="hidden items-center gap-6 md:flex">
         <span className="flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-600 border border-emerald-100">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            System Operational
+            Real Market Data
         </span>
       </div>
     </div>
@@ -168,7 +135,6 @@ const TimeframeCard = ({ strategy, prediction, isActive, onClick }) => {
              <span className="font-mono text-xs font-bold text-slate-400">{prediction.assetId}</span>
         )}
       </div>
-      
       <h3 className="mb-1 text-lg font-bold text-slate-800">{strategy.label}</h3>
       <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">{strategy.id}</p>
       
@@ -183,9 +149,8 @@ const TimeframeCard = ({ strategy, prediction, isActive, onClick }) => {
              <p className="text-[10px] text-right text-slate-400 mt-1">{prediction.confidence} Conf.</p>
           </div>
       ) : (
-          <div className="mt-auto animate-pulse">
-              <div className="h-8 w-24 bg-slate-200 rounded mb-2"></div>
-              <div className="h-1 w-full bg-slate-100 rounded-full"></div>
+          <div className="mt-auto w-full">
+              <div className="text-xs font-mono text-slate-400">WAITING FOR SIGNAL...</div>
           </div>
       )}
       
@@ -207,23 +172,20 @@ const AnalysisPanel = ({ strategy, prediction, loading }) => {
   return (
     <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-2xl shadow-slate-100 md:p-12">
       <div className="flex flex-col gap-8 lg:flex-row">
-        
         {/* Left: Technique */}
         <div className="flex-1">
           <div className="mb-6 flex items-center gap-2">
             <span className={`rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase tracking-widest ${strategy.textColor}`}>
               Forecasting Engine
             </span>
-            <span className="text-xs text-slate-400">Model v2.4</span>
+            <span className="text-xs text-slate-400">Real Data v2.4</span>
           </div>
-          
           <h2 className="mb-4 text-3xl font-black text-slate-800 lg:text-4xl">
             {strategy.technique}
           </h2>
           <p className="mb-8 text-lg leading-relaxed text-slate-500">
             {strategy.desc}
           </p>
-
           <div className="space-y-4">
             <h4 className="text-sm font-bold uppercase text-slate-400">Input Variables</h4>
             <div className="flex flex-wrap gap-2">
@@ -242,10 +204,15 @@ const AnalysisPanel = ({ strategy, prediction, loading }) => {
           <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-20"></div>
           
           <div className="relative flex h-full flex-col items-center justify-center text-center z-10">
-            {loading || !prediction ? (
+            {loading ? (
               <div className="flex flex-col items-center">
                  <RefreshCw size={48} className="animate-spin text-orange-500 mb-4" />
-                 <p className="animate-pulse font-bold text-orange-500">CRUNCHING NUMBERS...</p>
+                 <p className="animate-pulse font-bold text-orange-500">LOADING DATA...</p>
+              </div>
+            ) : !prediction ? (
+               <div className="flex flex-col items-center">
+                 <p className="font-bold text-slate-400">NO FORECAST GENERATED FOR TODAY.</p>
+                 <p className="text-xs text-slate-400 mt-2">Run the Quant Engine to populate.</p>
               </div>
             ) : (
               <>
@@ -262,7 +229,7 @@ const AnalysisPanel = ({ strategy, prediction, loading }) => {
                   {prediction.prediction}
                 </div>
                 <div className="mb-8 text-sm font-medium text-slate-400 mt-2">
-                    {strategy.id === 'DECADE' ? 'by 2035' : strategy.id === 'YEAR' ? 'Next 12 Months' : strategy.id === 'WEEK' ? 'Next 7 Days' : 'Next 24 Hours'}
+                    {strategy.id === 'DECADE' ? 'Projected 10y Return' : strategy.id === 'YEAR' ? 'Projected 12m Return' : strategy.id === 'WEEK' ? 'Next 7 Days' : 'Next 24 Hours'}
                 </div>
 
                 <div className="w-full bg-white rounded-xl p-4 shadow-sm border border-slate-100">
@@ -292,74 +259,32 @@ export default function OrangeJuiceBreak() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // 1. Auth & Initial Load
+  // 1. Auth
   useEffect(() => {
-    const init = async () => {
-      try {
-        await signInAnonymously(auth);
-      } catch (e) {
-        console.error("Auth failed", e);
-      }
-    };
+    const init = async () => { try { await signInAnonymously(auth); } catch (e) {} };
     init();
-    
     return onAuthStateChanged(auth, (u) => setUser(u));
   }, []);
 
-  // 2. Fetch or Generate Data
+  // 2. Fetch Data (NO FAKE DATA GENERATION)
   useEffect(() => {
     if (!user) return;
 
     const fetchData = async () => {
       setLoading(true);
-      const todayStr = new Date().toISOString().split('T')[0];
-      // Path: artifacts/{appId}/public/data/ojb_forecasts
       const collectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'ojb_forecasts');
       
       try {
-        // A. Fetch History (Last 30 entries)
-        const qHistory = query(collectionRef, orderBy('timestamp', 'desc'), limit(30));
+        // Fetch ALL history ordered by date
+        const qHistory = query(collectionRef, orderBy('timestamp', 'desc'), limit(50));
         const snapshot = await getDocs(qHistory);
-        const fetchedHistory = snapshot.docs.map(d => d.data());
         
-        // B. Check if Today Exists
-        const todayDoc = fetchedHistory.find(d => d.id === todayStr);
-
-        if (todayDoc) {
-          setTodayForecast(todayDoc);
-          setHistory(fetchedHistory);
-        } else {
-          // C. GENERATE NEW DATA (Simulating the daily job)
-          console.log("Generating new forecast for today...");
-          const newForecastData = generateRandomForecast(todayStr);
-          const newDoc = {
-            id: todayStr,
-            timestamp: serverTimestamp(),
-            ...newForecastData
-          };
-          
-          // Save to Firestore
-          await setDoc(doc(collectionRef, todayStr), newDoc);
-          
-          // If history is empty, SEED fake history so the user sees something
-          if (fetchedHistory.length === 0) {
-              console.log("Seeding history...");
-              const batchPromises = [];
-              for (let i = 1; i <= 30; i++) {
-                  const d = new Date();
-                  d.setDate(d.getDate() - i);
-                  const dStr = d.toISOString().split('T')[0];
-                  const fakeData = generateRandomForecast(dStr);
-                  batchPromises.push(setDoc(doc(collectionRef, dStr), { id: dStr, timestamp: serverTimestamp(), ...fakeData }));
-              }
-              await Promise.all(batchPromises);
-              // Refetch to get the seed
-              const seedSnapshot = await getDocs(qHistory);
-              setHistory(seedSnapshot.docs.map(d => d.data()));
-          } else {
-             setHistory([newDoc, ...fetchedHistory]);
-          }
-          setTodayForecast(newDoc);
+        if (!snapshot.empty) {
+            const fetchedHistory = snapshot.docs.map(d => d.data());
+            // Use the MOST RECENT entry as "Today's" forecast
+            // This is safer than looking for exact date string incase of timezone issues
+            setTodayForecast(fetchedHistory[0]); 
+            setHistory(fetchedHistory);
         }
       } catch (err) {
         console.error("Data fetch error:", err);
@@ -377,32 +302,24 @@ export default function OrangeJuiceBreak() {
     history.forEach(day => {
        Object.keys(STRATEGIES).forEach(stratKey => {
            if (day[stratKey]) {
-                // Mocking "Actual" performance for the sake of the table demo
-                // In a real app, we'd fetch the current price and compare
                 const predictionVal = parseFloat(day[stratKey].prediction.replace('%', ''));
-                const isSweet = Math.random() > 0.3; // Randomly "Sweet" or "Sour" for demo
-                const actualVal = isSweet 
-                    ? predictionVal + (Math.random() * 2) 
-                    : predictionVal - (Math.random() * 10);
-                
                 rows.push({
                     date: day.id,
                     strategy: stratKey,
                     asset: day[stratKey].assetId,
                     predicted: predictionVal,
-                    actual: actualVal.toFixed(1),
-                    status: isSweet ? 'Sweet' : 'Sour'
+                    actual: "PENDING", // Real verification requires price checking later
+                    status: 'WAIT'
                 });
            }
        });
     });
-    return rows.sort((a,b) => b.date.localeCompare(a.date));
+    return rows; 
   }, [history]);
 
   return (
     <div className="min-h-screen w-full bg-[#FAFAF9] font-sans selection:bg-orange-200 text-slate-900">
       <Header />
-      
       <main className="container mx-auto px-4 py-12 md:px-6">
         
         {/* Hero Section */}
@@ -415,7 +332,7 @@ export default function OrangeJuiceBreak() {
           </h2>
           <p className="text-lg text-slate-500">
             We track the Top 10 global investment vehicles using four distinct algorithmic approaches.
-            Forecasts are generated daily and permanently recorded for accountability.
+            Forecasts are generated daily using <b>real market data</b>.
           </p>
         </div>
 
@@ -463,7 +380,7 @@ export default function OrangeJuiceBreak() {
         </div>
 
         {/* The Taste Test (History) */}
-        <div className="rounded-3xl bg-slate-900 p-8 text-slate-200 md:p-12">
+        <div className="rounded-3xl bg-slate-900 p-8 text-slate-200 md:p-12 mb-12">
             <div className="mb-8 flex flex-col justify-between gap-6 md:flex-row md:items-end">
                 <div>
                     <div className="mb-2 flex items-center gap-2 text-orange-400">
@@ -491,39 +408,40 @@ export default function OrangeJuiceBreak() {
                     </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800">
-                    {tableData.map((row, idx) => {
-                        const isSweet = row.status === 'Sweet';
-                        return (
-                        <tr key={idx} className="group transition-colors hover:bg-slate-800/30">
-                            <td className="p-4 font-mono text-sm text-slate-400">{row.date}</td>
-                            <td className="p-4">
-                            <span className={`rounded px-2 py-1 text-[10px] font-bold ${
-                                row.strategy === 'DAY' ? 'bg-lime-900 text-lime-400' :
-                                row.strategy === 'WEEK' ? 'bg-orange-900 text-orange-400' :
-                                row.strategy === 'YEAR' ? 'bg-amber-900 text-amber-400' :
-                                'bg-indigo-900 text-indigo-400'
-                            }`}>
-                                {row.strategy}
-                            </span>
-                            </td>
-                            <td className="p-4 font-bold text-white">{row.asset}</td>
-                            <td className="p-4 text-right font-mono text-sm text-slate-300">
-                             {row.predicted > 0 ? '+' : ''}{row.predicted}%
-                            </td>
-                            <td className="p-4 text-right font-mono text-sm font-bold text-white">
-                             {row.actual > 0 ? '+' : ''}{row.actual}%
-                            </td>
-                            <td className="p-4">
-                            <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${
-                                isSweet ? 'text-emerald-400' : 'text-rose-400'
-                            }`}>
-                                {isSweet ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
-                                {row.status}
-                            </div>
-                            </td>
-                        </tr>
-                        );
-                    })}
+                    {tableData.length === 0 ? (
+                        <tr><td colSpan="6" className="p-8 text-center text-slate-500">No historical data available. Run the Quant Engine to begin.</td></tr>
+                    ) : (
+                        tableData.slice(0, 100).map((row, idx) => {
+                            return (
+                            <tr key={idx} className="group transition-colors hover:bg-slate-800/30">
+                                <td className="p-4 font-mono text-sm text-slate-400">{row.date}</td>
+                                <td className="p-4">
+                                <span className={`rounded px-2 py-1 text-[10px] font-bold ${
+                                    row.strategy === 'DAY' ? 'bg-lime-900 text-lime-400' :
+                                    row.strategy === 'WEEK' ? 'bg-orange-900 text-orange-400' :
+                                    row.strategy === 'YEAR' ? 'bg-amber-900 text-amber-400' :
+                                    'bg-indigo-900 text-indigo-400'
+                                }`}>
+                                    {row.strategy}
+                                </span>
+                                </td>
+                                <td className="p-4 font-bold text-white">{row.asset}</td>
+                                <td className="p-4 text-right font-mono text-sm text-slate-300">
+                                {row.predicted > 0 ? '+' : ''}{row.predicted}%
+                                </td>
+                                <td className="p-4 text-right font-mono text-sm font-bold text-slate-500">
+                                 PENDING
+                                </td>
+                                <td className="p-4">
+                                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                                    <Clock size={16} />
+                                    WAIT
+                                </div>
+                                </td>
+                            </tr>
+                            );
+                        })
+                    )}
                     </tbody>
                 </table>
             </div>
@@ -531,7 +449,7 @@ export default function OrangeJuiceBreak() {
 
         {/* Footer */}
         <div className="mt-20 border-t border-slate-200 pt-12 text-center text-slate-400">
-             <p className="text-xs mb-4">OrangeJuiceBreak v2.0 • Data persisted via Firebase Firestore</p>
+             <p className="text-xs mb-4">OrangeJuiceBreak v2.3 • Real Market Data Powered by Yahoo Finance</p>
              <p className="text-[10px]">Disclaimer: Forecasts are generated by algorithmic models for entertainment purposes. Not financial advice.</p>
         </div>
 
