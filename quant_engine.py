@@ -5,6 +5,7 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 from datetime import datetime
 import warnings
+import time  # Import time for delays
 
 # Suppress pandas warnings
 warnings.simplefilter(action='ignore', category=FutureWarning)
@@ -37,8 +38,11 @@ ASSET_NAMES = {
 }
 
 # --- FIREBASE SETUP ---
-cred = credentials.Certificate("serviceAccountKey.json")
-firebase_admin.initialize_app(cred)
+# Only initialize if not already initialized to prevent errors on re-runs
+if not firebase_admin._apps:
+    cred = credentials.Certificate("serviceAccountKey.json")
+    firebase_admin.initialize_app(cred)
+
 db = firestore.client()
 APP_ID = 'production-v1'
 
@@ -51,32 +55,37 @@ def calculate_rsi(data, window=14):
 
 def get_forecasts():
     today_str = datetime.now().strftime('%Y-%m-%d')
-    print(f"🍊 Starting Quant Engine v2 (Full History) for {today_str}...")
+    print(f"🍊 Starting Quant Engine v2.5 (Robust) for {today_str}...")
     
     batch_data = {'candidates': []}
 
     for asset_id, ticker in ASSETS.items():
-        print(f"   Analyzing full history for {asset_id}...", end=" ")
+        print(f"   Fetching {asset_id}...", end=" ")
         
         try:
-            # FETCH MAX HISTORY for maximum accuracy
-            stock = yf.Ticker(ticker)
-            hist = stock.history(period="max")
+            # 1. Polite Delay (prevents blocking)
+            time.sleep(1.5) 
             
-            if hist.empty:
-                print("No data found.")
+            # 2. Fetch Data (Use 5y instead of max for reliability)
+            stock = yf.Ticker(ticker)
+            hist = stock.history(period="5y")
+            
+            # 3. Robust Safety Check
+            if hist is None or hist.empty:
+                print("❌ No data returned (Skipping).")
                 continue
 
             current_price = hist['Close'].iloc[-1]
             
-            # --- 1. DECADE FORECAST (All-Time Linear Regression) ---
+            # --- 1. DECADE FORECAST (Linear Regression) ---
             x = np.arange(len(hist))
             y = hist['Close'].values
-            z = np.polyfit(x, y, 1) # Slope and intercept
+            z = np.polyfit(x, y, 1) 
             slope = z[0]
+            # Project 5y trend out 10 years
             decade_return = (slope * 2520) / current_price * 100 
             
-            # --- 2. YEAR FORECAST (200 Day Moving Average) ---
+            # --- 2. YEAR FORECAST (200 SMA) ---
             if len(hist) > 200:
                 sma_200 = hist['Close'].rolling(window=200).mean().iloc[-1]
                 year_diff = ((current_price - sma_200) / sma_200) * 100
@@ -101,10 +110,9 @@ def get_forecasts():
                 week_val = 0.5
                 week_conf = "60%"
 
-            # --- 4. DAY FORECAST (Daily Momentum) ---
+            # --- 4. DAY FORECAST (Momentum) ---
             prev_close = hist['Close'].iloc[-2]
             day_change = ((current_price - prev_close) / prev_close) * 100
-            day_dir = "UP" if day_change > 0 else "DOWN"
             
             # Store Analysis
             asset_data = {
@@ -116,15 +124,16 @@ def get_forecasts():
                 'day_ret': day_change
             }
             
-            # Dynamic Confidence Score
+            # Confidence Calculation
             volatility = hist['Close'].pct_change().std() * np.sqrt(252)
-            conf_score = int(95 - (volatility * 100)) 
+            conf_score = int(95 - (volatility * 100))
             if conf_score < 50: conf_score = 50
+            if conf_score > 98: conf_score = 98
             
             asset_data['conf'] = f"{conf_score}%"
             batch_data['candidates'].append(asset_data)
             
-            print("Done.")
+            print("✅")
             
         except Exception as e:
             print(f"Error: {e}")
@@ -132,6 +141,11 @@ def get_forecasts():
     # --- SELECTION PHASE ---
     c = batch_data['candidates']
     
+    if not c:
+        print("\n❌ CRITICAL: No assets were successfully analyzed. Check internet or Yahoo API.")
+        return
+
+    # Find strongest signals
     decade_pick = sorted(c, key=lambda x: abs(x['decade_ret']), reverse=True)[0]
     year_pick = sorted(c, key=lambda x: abs(x['year_ret']), reverse=True)[0]
     week_pick = sorted(c, key=lambda x: abs(x['week_ret']), reverse=True)[0]
